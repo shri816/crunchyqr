@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CrunchyQR: Designer Edition</title>
+    <style>
+        /* --- DESIGN SYSTEM --- */
+        :root {
+            --cr-orange: #F78B24; 
+            --cr-yellow: #FFB300;
+            --bg-dark: #0f0f0f;
+            --card-bg: #1a1a1a;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a0;
+            --input-bg: #252525;
+            --border-color: #333;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-primary);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* --- MAIN CARD --- */
+        .designer-card {
+            background: var(--card-bg);
+            width: 100%;
+            max-width: 480px;
+            border-radius: 24px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+            border: 1px solid rgba(255,255,255,0.08);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Subtle top gradient line for polish */
+        .designer-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--cr-orange), var(--cr-yellow));
+        }
+
+        h1 {
+            font-weight: 800;
+            font-size: 28px;
+            margin: 0 0 8px 0;
+            background: linear-gradient(135deg, var(--text-primary), var(--text-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            color: var(--text-secondary);
+            margin: 0 0 30px 0;
+            font-size: 14px;
+        }
+
+        /* --- INPUTS --- */
+        .input-group {
+            width: 100%;
+            margin-bottom: 25px;
+        }
+
+        input[type="url"] {
+            width: 100%;
+            padding: 16px 20px;
+            border-radius: 12px;
+            background: var(--input-bg);
+            border: 1px solid var(--border-color);
+            color: white;
+            font-size: 16px;
+            outline: none;
+            transition: 0.3s ease;
+            box-sizing: border-box;
+        }
+
+        input[type="url"]:focus {
+            border-color: var(--cr-orange);
+            box-shadow: 0 0 0 4px rgba(247, 139, 36, 0.15);
+        }
+
+        /* --- CONTROLS ROW --- */
+        .controls-row {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            margin-bottom: 30px;
+            align-items: center;
+        }
+
+        .label-group {
+            display: flex;
+            flex-direction: column;
+        }
+        .label-title { font-weight: 600; font-size: 14px; }
+        .label-desc { font-size: 12px; color: var(--text-secondary); }
+
+        /* IOS STYLE TOGGLE */
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 28px;
+        }
+        .toggle-switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #444;
+            transition: .4s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 22px;
+            width: 22px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        input:checked + .slider { background-color: var(--cr-orange); }
+        input:checked + .slider:before { transform: translateX(22px); }
+
+        /* --- QR CANVAS AREA --- */
+        .qr-wrapper {
+            position: relative;
+            padding: 25px;
+            background: #ffffff;
+            border-radius: 20px;
+            /* The glow behind the card */
+            box-shadow: 0 20px 50px rgba(247, 139, 36, 0.15);
+            margin-bottom: 30px;
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            min-height: 310px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        /* Interaction Design: Pop on hover */
+        .qr-wrapper:hover {
+            transform: translateY(-5px) scale(1.02);
+            box-shadow: 0 30px 60px rgba(247, 139, 36, 0.25);
+        }
+
+        /* We hide the default library output and draw our own canvas */
+        #qrcode-raw { display: none; }
+        
+        canvas#final-canvas {
+            display: none; /* Hidden until generated */
+            border-radius: 10px;
+            max-width: 100%;
+        }
+
+        /* Placeholder message */
+        .placeholder {
+            color: #999;
+            font-size: 14px;
+            text-align: center;
+        }
+
+        /* --- BUTTONS --- */
+        .btn {
+            width: 100%;
+            padding: 16px;
+            border-radius: 14px;
+            border: none;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--cr-orange), #ff9f43);
+            color: white;
+            box-shadow: 0 10px 20px rgba(247, 139, 36, 0.3);
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 30px rgba(247, 139, 36, 0.4);
+        }
+        .btn-primary:active { transform: scale(0.98); }
+
+        .btn-secondary {
+            background: transparent;
+            border: 2px solid var(--border-color);
+            color: var(--text-secondary);
+            margin-top: 15px;
+        }
+        .btn-secondary:hover {
+            border-color: var(--text-primary);
+            color: var(--text-primary);
+        }
+        
+        /* Disable state */
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+
+    <div class="designer-card">
+        <h1>CrunchyQR</h1>
+        <p class="subtitle">Input URL & Generate QR.</p>
+
+        <div class="input-group">
+            <input type="url" id="url-input" placeholder="https://www.crunchyroll.com" value="">
+        </div>
+
+        <div class="controls-row">
+            <div class="label-group">
+                <span class="label-title">Brand Integration</span>
+            </div>
+            <label class="toggle-switch">
+                <input type="checkbox" id="branding-toggle" checked>
+                <span class="slider"></span>
+            </label>
+        </div>
+
+        <div class="qr-wrapper" id="qr-stage">
+            <div id="qrcode-raw"></div>
+            <div class="placeholder" id="placeholder">Enter a URL and click "Generate QR" to create your code</div>
+            <canvas id="final-canvas" width="1000" height="1000" style="width: 260px; height: 260px;"></canvas>
+        </div>
+
+        <button class="btn btn-primary" id="generate-btn">
+            Generate QR
+        </button>
+        <button class="btn btn-secondary" id="download-btn" disabled>
+            Download 
+        </button>
+    </div>
+
+    <script>
+        /* --- SILICON VALLEY LOGIC --- */
+
+        const urlInput = document.getElementById('url-input');
+        const brandingToggle = document.getElementById('branding-toggle');
+        const generateBtn = document.getElementById('generate-btn');
+        const downloadBtn = document.getElementById('download-btn');
+        const rawContainer = document.getElementById('qrcode-raw');
+        const finalCanvas = document.getElementById('final-canvas');
+        const placeholder = document.getElementById('placeholder');
+        const ctx = finalCanvas.getContext('2d');
+
+        // High resolution for crisp download (Retina quality)
+        const CANVAS_SIZE = 1000; 
+        const BRAND_COLOR_START = '#F78B24'; // Crunchy Orange
+        const BRAND_COLOR_END = '#FFC107';   // Golden Yellow
+
+        let qrObj = null;
+        let qrGenerated = false;
+
+        function init() {
+            // CHANGED: No auto-generation on page load
+            
+            // CHANGED: Only generate when button is clicked
+            generateBtn.addEventListener('click', generateVisuals);
+            downloadBtn.addEventListener('click', download);
+            
+            // REMOVED: Auto-generation on branding toggle change
+            // REMOVED: Auto-generation on input typing
+            
+            // Optional: Allow Enter key to trigger generation
+            urlInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    generateVisuals();
+                }
+            });
+        }
+
+        function generateVisuals() {
+            const text = urlInput.value.trim();
+            if(!text) {
+                alert('Please enter a URL');
+                return;
+            }
+
+            // Hide placeholder, show canvas
+            placeholder.style.display = 'none';
+            finalCanvas.style.display = 'block';
+
+            // 1. Use the library to Calculate the Matrix (Math only)
+            // We hide this output, we just want the logic
+            rawContainer.innerHTML = '';
+            qrObj = new QRCode(rawContainer, {
+                text: text,
+                width: 256,
+                height: 256,
+                correctLevel: QRCode.CorrectLevel.H // High error correction for logo safety
+            });
+
+            // 2. Wait a tiny bit for the library to populate the data, then hijack it
+            setTimeout(() => {
+                renderCustomArt();
+                qrGenerated = true;
+                downloadBtn.disabled = false; // Enable download button
+            }, 50);
+        }
+
+        function renderCustomArt() {
+            // Get the internal logic from the library instance
+            // _oQRCode is the internal object of qrcode.js
+            const count = qrObj._oQRCode.moduleCount; 
+            const modules = qrObj._oQRCode.modules; // This is the 2D array (matrix) of true/false
+            
+            // Setup Scaling
+            const tileSize = CANVAS_SIZE / count;
+            const radius = tileSize * 0.40; // Radius for the dots (0.5 would be touching)
+
+            // Clear Canvas
+            ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+            
+            // Fill Background (Pure White for contrast against the orange dots)
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0,0, CANVAS_SIZE, CANVAS_SIZE);
+
+            // Setup Gradient
+            const gradient = ctx.createLinearGradient(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+            if(brandingToggle.checked) {
+                gradient.addColorStop(0, BRAND_COLOR_START);
+                gradient.addColorStop(1, BRAND_COLOR_END);
+            } else {
+                gradient.addColorStop(0, '#000');
+                gradient.addColorStop(1, '#333');
+            }
+
+            ctx.fillStyle = gradient;
+            ctx.strokeStyle = gradient;
+
+            // --- RENDER THE DOTS ---
+            for (let row = 0; row < count; row++) {
+                for (let col = 0; col < count; col++) {
+                    
+                    // Skip the 3 Corner "Eyes" (Finder Patterns)
+                    // We will draw these manually later for a cleaner look
+                    if (
+                        (row < 7 && col < 7) || // Top Left
+                        (row < 7 && col >= count - 7) || // Top Right
+                        (row >= count - 7 && col < 7) // Bottom Left
+                    ) {
+                        continue;
+                    }
+
+                    // Draw Data Modules
+                    if (modules[row][col]) {
+                        const x = col * tileSize;
+                        const y = row * tileSize;
+                        
+                        // Draw Circle (The "Liquid" Look)
+                        ctx.beginPath();
+                        ctx.arc(x + tileSize/2, y + tileSize/2, radius, 0, Math.PI*2);
+                        ctx.fill();
+                    }
+                }
+            }
+
+            // --- DRAW CUSTOM FINDER PATTERNS (THE EYES) ---
+            // This makes it look "designed" rather than "generated"
+            drawCustomEye(0, 0, tileSize, count); // Top Left
+            drawCustomEye(count - 7, 0, tileSize, count); // Top Right
+            drawCustomEye(0, count - 7, tileSize, count); // Bottom Left
+
+            // --- DRAW LOGO ---
+            if(brandingToggle.checked) {
+                drawLogo(CANVAS_SIZE);
+            }
+        }
+
+        function drawCustomEye(col, row, tileSize, count) {
+            const x = col * tileSize;
+            const y = row * tileSize;
+            const size = 7 * tileSize;
+            
+            // Outer Box (Rounded Rectangle)
+            ctx.lineWidth = tileSize; 
+            // Draw a rounded rect path manually
+            const r = tileSize * 2; // Corner radius
+            
+            // 1. Outer Frame
+            ctx.beginPath();
+            roundRect(ctx, x + tileSize/2, y + tileSize/2, size - tileSize, size - tileSize, r);
+            ctx.stroke();
+
+            // 2. Inner Dot (Solid)
+            const innerSize = 3 * tileSize;
+            const offset = 2 * tileSize;
+            
+            ctx.beginPath();
+            roundRect(ctx, x + offset, y + offset, innerSize, innerSize, tileSize); // tighter radius
+            ctx.fill();
+        }
+
+        // Helper for rounded rects
+        function roundRect(ctx, x, y, width, height, radius) {
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.lineTo(x + width - radius, y);
+            ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+            ctx.lineTo(x + width, y + height - radius);
+            ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+            ctx.lineTo(x + radius, y + height);
+            ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+        }
+
+        function drawLogo(size) {
+            const center = size / 2;
+            const logoSize = size * 0.22; // 22% of canvas size
+            
+            // 1. Quiet Zone (White Circle cutout)
+            ctx.beginPath();
+            ctx.arc(center, center, logoSize/2 + (size * 0.03), 0, Math.PI*2);
+            ctx.fillStyle = "#ffffff";
+            ctx.fill();
+
+            // 2. Branding Circle (Orange Background)
+            ctx.beginPath();
+            ctx.arc(center, center, logoSize/2, 0, Math.PI*2);
+            ctx.fillStyle = BRAND_COLOR_START;
+            ctx.fill();
+
+            // 3. The "C" Monogram
+            // We draw a stylized C in white
+            ctx.fillStyle = "#ffffff";
+            const r = logoSize * 0.25; // radius of the C stroke
+            
+            ctx.save();
+            ctx.translate(center, center);
+            
+            // Draw the C shape using arcs
+            ctx.beginPath();
+            // Outer arc
+            ctx.arc(0, 0, logoSize * 0.30, -Math.PI * 0.2, Math.PI * 1.3, true); 
+            // Thickness
+            ctx.lineWidth = logoSize * 0.12;
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineCap = "round";
+            ctx.stroke();
+            
+            // Add the little triangle "eye" inside the C if desired, 
+            // or keep it simple as a modern monogram. 
+            // Let's add a small dot to make it look like an eye/person (Crunchyroll mascot vibes)
+            ctx.beginPath();
+            ctx.arc(logoSize * 0.15, -logoSize * 0.05, logoSize * 0.06, 0, Math.PI*2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function download() {
+            if (!qrGenerated) {
+                alert('Please generate a QR code first');
+                return;
+            }
+            
+            const link = document.createElement('a');
+            link.download = 'CrunchyQR-HighRes.png';
+            link.href = finalCanvas.toDataURL('image/png');
+            link.click();
+        }
+
+        // Start the engine
+        window.onload = init;
+
+    </script>
+</body>
+</html>
